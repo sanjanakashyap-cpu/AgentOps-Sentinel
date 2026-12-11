@@ -1,0 +1,25 @@
+# FastAPI web framework
+fastapi
+uvicorn[standard]  # ASGI server
+
+# LLM and AI
+langgraph  # Multi-agent workflow
+pydantic  # JSON schema validation
+
+# PDF processing
+pypdf  # PDF text extraction
+
+# Prometheus monitoring
+prometheus-fastapi-instrumentator  # FastAPI metrics instrumentation
+prometheus-client  # Custom metrics
+
+# LLM API clients (choose based on your preferred provider)
+# groq  # Groq API for fast inference
+# google-generativeai  # Gemini API
+
+# Testing
+pytest  # Test framework
+httpx  # Async HTTP client for tests
+
+# Additional utilities
+python-dotenv  # Environment variable loading

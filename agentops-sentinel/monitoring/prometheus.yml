@@ -1,0 +1,30 @@
+# Prometheus configuration for AgentOps Sentinel
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+# Alertmanager configuration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+# Load targets
+scrape_configs:
+
+  # AgentOps Sentinel API metrics
+  - job_name: "agentops-api"
+    static_configs:
+      - targets: ["agentops-api:8000"]
+    metrics_path: /metrics
+    scheme: http
+
+  # Node exporter for system metrics (if available)
+  - job_name: "node-exporter"
+    static_configs:
+      - targets: ["localhost:9100"]
+
+  # JVM/process metrics if applicable
+  - job_name: "process-exporter"
+    static_configs:
+      - targets: ["localhost:5000"]

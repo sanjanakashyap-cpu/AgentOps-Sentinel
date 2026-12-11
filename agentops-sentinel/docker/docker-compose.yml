@@ -1,0 +1,60 @@
+version: "3.8"
+
+services:
+  # AgentOps Sentinel API
+  agentops-api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: agentops-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=development
+    depends_on:
+      redis:
+      - prometheus
+      - grafana
+    volumes:
+      - ./data:/app/data
+
+  # Redis for caching document hashes
+  redis:
+    image: redis:7-alpine
+    container_name: agentops-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+
+  # Prometheus for metrics scraping
+  prometheus:
+    image: prom/prometheus:v2.50.0
+    container_name: agentops-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
+  # Grafana for visualization
+  grafana:
+    image: grafana/grafana:10.4.1
+    container_name: agentops-grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./monitoring/grafana_dashboard.json:/etc/grafana/provisioning/dashboards/dashboard.json:ro
+      - grafana-data:/var/lib/grafana
+
+volumes:
+  redis-data:
+  prometheus-data:
+  grafana-data:

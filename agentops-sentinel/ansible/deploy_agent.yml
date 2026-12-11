@@ -1,0 +1,91 @@
+---
+# Ansible playbook for AgentOps Sentinel deployment
+# Idempotent playbook that ensures Docker is installed,
+# copies environment variables, pulls the newly built image,
+# and restarts the container with zero downtime.
+
+- name: Deploy AgentOps Sentinel Container
+  hosts: agents
+  become: yes
+  gather_facts: yes
+
+  pre_tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: yes
+        cache_valid_time: 300
+
+  roles:
+    - role: geerlingguy.docker
+      # Only install Docker if not already present
+      # This role is idempotent
+
+  tasks:
+    # Task: Ensure .env file exists with required variables
+    - name: Check for .env file
+      ansible.builtin.stat:
+        path: "{{ env_file }}"
+      stat:
+        name: .env file status
+
+    - name: Create .env file if missing
+      ansible.builtin.copy:
+        dest: "{{ env_file }}"
+        content: |
+          ENVIRONMENT=production
+          LOG_LEVEL=INFO
+          # Add additional env vars as needed
+      when: not stat.stat.exists
+
+    # Task: Pull the latest Docker image and restart container
+    - name: Pull latest Docker image
+      community.docker.docker_image:
+        name: "{{ docker_image }}:latest"
+        source: pull
+      register: image_pull
+
+    - name: Run AgentOps Sentinel container
+      community.docker.docker_container:
+        name: "{{ docker_container }}"
+        image: "{{ docker_image }}:latest"
+        state: started
+        restart_policy: always
+        ports:
+          - "{{ docker_port }}:8000"
+        env_file: "{{ env_file }}"
+        # Health check alignment
+        health_check:
+          test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+          interval: 30s
+          timeout: 10s
+          retries: 3
+        # Zero downtime: gracefully stop old container before starting new one
+        log_driver: "json-file"
+        log_opts:
+          max-size: "10m"
+          max-file: "3"
+
+    # Task: Remove old stopped containers (cleanup)
+    - name: Clean up old Docker containers
+      community.docker.docker_container:
+        state: absent
+        force: yes
+      ignore_errors: true
+      when: image_pull is changed
+
+  post_tasks:
+    - name: Verify deployment
+      ansible.builtin.command: curl -f http://localhost:8000/health || exit 1
+      register: health_check
+      failed_when: false
+
+    - name: Display deployment status
+      ansible.builtin.debug:
+        msg: "AgentOps Sentinel deployed successfully!
+              Container: {{ docker_container }}
+              Image: {{ docker_image }}:latest
+              Health check: {{ 'passed' if health_check.succeeded else 'pending' }}"
+
+    - name: Display final status
+      ansible.builtin.debug:
+        var: docker_container

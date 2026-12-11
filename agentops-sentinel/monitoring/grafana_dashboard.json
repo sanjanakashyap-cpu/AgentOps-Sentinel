@@ -1,0 +1,123 @@
+{
+  "dashboard": {
+    "id": null,
+    "uid": "agentops-sentinel",
+    "title": "AgentOps Sentinel Monitoring",
+    "timezone": "browser",
+    "tags": ["agentops", "ai", "devops"],
+    "refresh": "30s",
+    "templating": {
+      "time": {
+        "type": "interval",
+        "options": [
+          { "value": "1m", "text": "1m" },
+          { "value": "5m", "text": "5m" },
+          { "value": "15m", "text": "15m" },
+          { "value": "1h", "text": "1h" }
+        ],
+        "current": "15m"
+      }
+    },
+    "panels": [
+      {
+        "type": "graph",
+        "title": "Agent Request Latency",
+        "gridPos": { "x": 0, "y": 0 },
+        "width": 24,
+        "height": 8,
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.5, sum(rate(agent_request_latency_seconds_bucket[5m])) by (le)",
+            "legendFormat": "p50 latency",
+            "refId": "A"
+          },
+          {
+            "expr": "histogram_quantile(0.9, sum(rate(agent_request_latency_seconds_bucket[5m])) by (le)",
+            "legendFormat": "p90 latency",
+            "refId": "B"
+          },
+          {
+            "expr": "histogram_quantile(0.95, sum(rate(agent_request_latency_seconds_bucket[5m])) by (le))",
+            "legendFormat": "p95 latency",
+            "refId": "C"
+          }
+        ],
+        "yaxes": [
+          { "format": "s", "label": "Seconds" },
+          { "format": "short", "label": "Requests" }
+        ]
+      },
+      {
+        "type": "graph",
+        "title": "Self-Heal Retries Counter",
+        "gridPos": { "x": 0, "y": 8 },
+        "width": 24,
+        "height": 8,
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "rate(agent_self_heal_retries_total[5m])",
+            "legendFormat": "self-heal retries per second",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          { "format": "short", "label": "Retries/sec" },
+          { "format": "short", "label": "Total retries" }
+        ]
+      },
+      {
+        "type": "graph",
+        "title": "Review Success Rate",
+        "gridPos": { "x": 0, "y": 16 },
+        "width": 24,
+        "height": 8,
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "sum(rate(agent_reviews_total{status=\"success\"}[5m])) / sum(rate(agent_reviews_total[5m]))",
+            "legendFormat": "success rate",
+            "refId": "A"
+          },
+          {
+            "expr": "1 - (sum(rate(agent_reviews_total{status=\"failed\"}[5m])) / sum(rate(agent_reviews_total[5m])))",
+            "legendFormat": "failure rate",
+            "refId": "B"
+          }
+        ],
+        "yaxes": [
+          { "format": "percentage", "label": "Success Rate" },
+          { "format": "short", "label": "Count" }
+        ]
+      },
+      {
+        "type": "graph",
+        "title": "HTTP Requests Total",
+        "gridPos": { "x": 0, "y": 24 },
+        "width": 24,
+        "height": 8,
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "http_requests_total",
+            "legendFormat": "{{method}} {{handler}}",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          { "format": "short", "label": "Requests/sec" },
+          { "format": "short", "label": "Total" }
+        ]
+      }
+    ],
+    "t": false,
+    "refresh": "30s",
+    "schemaVersion": 38,
+    "version": 1,
+    "legend": {
+      "onHover": "tooltip"
+    }
+  },
+  "overwrite": false
+}

@@ -1,0 +1,83 @@
+pipeline {
+    agent any
+
+    environment {
+        // Build configuration
+        DOCKER_IMAGE = "agentops-sentinel"
+        DOCKER_TAG = " ${BUILD_NUMBER}"
+        REGISTRY = ""
+
+        // Kubernetes config
+        KUBE_CONFIG_PATH = "/tmp/kubeconfig"
+        NAMESPACE = "default"
+
+        // Ansible config
+        ANSIBLE_INVENTORY = "./ansible/inventory.ini"
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+                checkout scm: [ $class: 'GitSCM', branches: [[ name: '*/main' ] ], userRemoteConfigs: [[ url: 'https://github.com/your-org/agentops-sentinel.git' ]]]
+            }
+        }
+
+        stage('Automated AI & Guardrail Tests') {
+            steps {
+                // Run pytest tests
+                sh "pytest tests/ -v"
+                // Check for test failures - block build on schema/hallucination failures
+                sh "pytest tests/ --tb=short"
+                // Archive test reports
+                junit "tests/**/TEST-*.xml"
+            }
+        }
+
+        stage('Build Image') {
+            steps {
+                // Configure Docker credentials
+                withCredentials([usernamePassword(credentialsId: 'docker-hub-username', password: 'docker-hub-token', usernameVariable: 'DOCKER_USER')]) {
+                    withCredentials([passwordPassword(credentialsId: 'docker-hub-token', passwordVariable: 'DOCKER_TOKEN')]) {
+                        // Login to Docker Hub
+                        sh "echo $DOCKER_TOKEN | docker login -u $DOCKER_USER --stdin-password"
+
+                        // Build and tag the Docker image
+                        sh "docker build -t ${DOCKER_IMAGE}:${BUILD_NUMBER} ."
+
+                        // Tag as latest
+                        sh "docker tag ${DOCKER_IMAGE}:${BUILD_NUMBER} ${DOCKER_IMAGE}:latest"
+                    }
+                }
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                // Trigger Ansible playbook for deployment
+                ansiblePlaybook(
+                    playbook: "ansible/deploy_agent.yml",
+                    inventory: "${ANSIBLE_INVENTORY}",
+                    flags: "-K -U appuser"
+                )
+            }
+        }
+    }
+
+    post {
+        success {
+            // On successful build
+            echo "=== Build #${BUILD_NUMBER} completed successfully ==="
+            echo "Docker image: agentops-sentinel:${BUILD_NUMBER}"
+        }
+        failure {
+            // On build failure
+            echo "=== Build #${BUILD_NUMBER} FAILED ==="
+            // Send notification could be added here
+        }
+        always {
+            // Cleanup workspace
+            cleanWs()
+        }
+    }
+}
